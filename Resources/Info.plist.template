@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>__BUNDLE_ID__</string>
+	<key>CFBundleName</key><string>__APP_NAME__</string>
+	<key>CFBundleDisplayName</key><string>__APP_NAME__</string>
+	<key>CFBundleExecutable</key><string>__APP_NAME__</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>__VERSION__</string>
+	<key>CFBundleVersion</key><string>__BUILD__</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>LSUIElement</key><true/>
+	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+	<key>NSHumanReadableCopyright</key><string>__COPYRIGHT__</string>
+	<key>NSMicrophoneUsageDescription</key><string>__APP_NAME__ listens for your wake phrases. Audio is processed on this Mac and is never recorded or sent anywhere.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>__APP_NAME__ turns speech into text on this Mac to spot your wake phrases. Nothing is recorded or sent anywhere.</string>
+</dict>
+</plist>
