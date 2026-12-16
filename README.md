@@ -6,6 +6,32 @@ Skydive is incredible. You drive it mostly with your voice, but you still have t
 
 I built it for myself. I did not want an always-on listener from a third party that I could not inspect. Siri on my Mac kept getting answered by my iPhone instead. And Voice Control comes with a pile of always-on built-in commands I did not want. So this is the smallest thing that does the one job, and the code is short enough to read in one sitting.
 
+## Install
+
+There is no ready-made download yet, so for now you build it yourself. You need macOS 14 or later and Xcode 16 or later, which is free on the Mac App Store. Then paste this into Terminal:
+
+```sh
+git clone https://github.com/resnicdan/sayhey.git
+cd sayhey
+./build.sh --install
+open ~/Applications/SayHey.app
+```
+
+That builds SayHey, puts it in the Applications folder inside your home folder, and opens it. The build prints a note about ad-hoc signing. You can ignore it unless you plan to rebuild often (see [Building and testing](#building-and-testing)).
+
+To use the built-in "Hey Skydive" phrase you also need Skydive itself, which comes with ChatGPT for Mac and needs macOS 26 or later.
+
+## First run
+
+SayHey opens a Welcome window the first time. Click Allow on its two rows:
+
+1. **Microphone**, to hear your wake phrase.
+2. **Speech Recognition**, to turn what it hears into text, on this Mac.
+
+That is all "Hey Skydive" needs. When it is ready, the menu bar icon is a speech bubble with three sound bars and the menu says "Listening on" followed by the mic's name. macOS shows its orange microphone indicator the whole time SayHey is listening.
+
+You can reopen the Welcome window any time from the menu bar, under "Finish Setup…" until setup is done and "Welcome & Permissions…" afterwards. You can also turn on Start at Login there.
+
 ## What it does
 
 - Listens for your wake phrases. Each phrase either opens an app or presses a keyboard shortcut.
@@ -40,40 +66,21 @@ Check the on-device setting in the source:
 grep -n requiresOnDeviceRecognition Sources/TriggerApp/Listener.swift
 ```
 
-## Install
+## Add your own phrase
 
-A notarized download and a Homebrew tap are not available yet. For now, build it from source. You need macOS 14 or later and Xcode 16 or later.
+Open **Settings…** from the menu bar icon, then **Add Trigger**.
 
-```sh
-git clone https://github.com/resnicdan/sayhey.git
-cd sayhey
-./build.sh --install
-open ~/Applications/SayHey.app
-```
+- **Phrase**: what you will say. Two or more words work best; single short words fire by accident, and SayHey warns you.
+- **Action**: **Open app** (the default) or **Press shortcut**.
+  - **Open app**: pick the app from the list. The list shows the apps that are running now, so if you don't see yours, open it first. If the app you picked is no longer on your Mac, the trigger says so instead of firing.
+  - **Press shortcut**: click Record Shortcut, then press the shortcut. It needs a modifier key (⌃ ⌥ ⇧ ⌘) or a function key on its own. This needs the optional key-press permission below.
+- **Also accept**: other spellings, separated by commas. If your phrase gets misheard, copy what "Last heard" shows into this field.
 
-`build.sh` signs the app ad-hoc by default and warns you. With ad-hoc signing, macOS forgets SayHey's permissions every time you rebuild. To keep them, sign with your own identity by setting `SIGN_IDENTITY`:
+A leading "Hey" also matches "Hi" and "Hay", and spacing inside the phrase does not matter, so "Hey Skydive" also matches "hey sky dive". Each trigger has an on/off switch. Phrase and spelling changes apply when you press Return or leave the field; actions and switches apply right away.
 
-```sh
-security find-identity -v -p codesigning
-SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh --install
-```
+SayHey won't use a phrase that is only "Hey", has fewer than three letters, matches another trigger, or is the start of another trigger's phrase (like "Hey Sky" and "Hey Skyline"), because the shorter one would fire before you finish the longer one. It tells you which one to change.
 
-`build.sh` never picks an identity from your keychain on its own.
-
-A free Apple Development certificate is enough. Xcode can create one under Settings → Accounts → Manage Certificates.
-
-To use it with Skydive you also need Skydive itself, which comes with ChatGPT for Mac and needs macOS 26 or later.
-
-## First run: two permissions
-
-SayHey opens a Welcome window on first launch. Click Allow on each row.
-
-1. **Microphone**, to hear your wake phrase.
-2. **Speech Recognition**, to turn what it hears into text, on this Mac.
-
-That is all "Hey Skydive" needs. You can reopen this window any time from the menu bar, under "Finish Setup…" until setup is done and "Welcome & Permissions…" afterwards. You can also turn on Start at Login there.
-
-### Optional: pressing shortcuts
+## Optional: pressing shortcuts
 
 A trigger that presses a keyboard shortcut needs a third permission. SayHey only shows it, and only asks for it, once you have a trigger that presses a shortcut. Triggers that open an app never need it.
 
@@ -82,22 +89,6 @@ A trigger that presses a keyboard shortcut needs a third permission. SayHey only
 - macOS applies it only after the app restarts, so click **Relaunch SayHey** in the Welcome window once you have turned it on.
 
 If you would rather not grant it, use triggers that open an app instead.
-
-When it is ready, the menu bar icon is a speech bubble with three sound bars and the menu says "Listening on" followed by the mic's name. macOS shows its orange microphone indicator the whole time SayHey is listening.
-
-## Add your own phrase
-
-Open **Settings…** from the menu bar icon, then **Add Trigger**.
-
-- **Phrase**: what you will say. Two or more words work best; single short words fire by accident, and SayHey warns you.
-- **Action**: **Open app** (the default) or **Press shortcut**.
-  - **Open app**: pick the app from the list. The list shows the apps that are running now, so if you don't see yours, open it first. If the app you picked is no longer on your Mac, the trigger says so instead of firing.
-  - **Press shortcut**: click Record Shortcut, then press the shortcut. It needs a modifier key (⌃ ⌥ ⇧ ⌘) or a function key on its own. This needs the optional key-press permission above.
-- **Also accept**: other spellings, separated by commas. If your phrase gets misheard, copy what "Last heard" shows into this field.
-
-A leading "Hey" also matches "Hi" and "Hay", and spacing inside the phrase does not matter, so "Hey Skydive" also matches "hey sky dive". Each trigger has an on/off switch. Phrase and spelling changes apply when you press Return or leave the field; actions and switches apply right away.
-
-SayHey won't use a phrase that is only "Hey", has fewer than three letters, matches another trigger, or is the start of another trigger's phrase (like "Hey Sky" and "Hey Skyline"), because the shorter one would fire before you finish the longer one. It tells you which one to change.
 
 ## Limitations
 
@@ -134,7 +125,7 @@ HeyDot is a nice open-source project that starts a ChatGPT dot call by voice. Sa
 Then use that. SayHey will still be useful for every other app and shortcut you have.
 
 **It keeps losing its permissions after I rebuild.**
-That is ad-hoc signing, the default. Set `SIGN_IDENTITY` to your own signing identity (see Install) and macOS will remember them.
+That is ad-hoc signing, the default. Set `SIGN_IDENTITY` to your own signing identity (see Building and testing) and macOS will remember them.
 
 ## Building and testing
 
@@ -145,6 +136,17 @@ swift test             # unit tests for matching, actions, mic choice and settin
 ```
 
 The code is in two parts. `Sources/TriggerCore` is plain logic with tests: phrase matching, actions and shortcuts, which mic to use, and saved settings. `Sources/TriggerApp` is the menu bar app: listening, permissions, the windows, opening apps and pressing keys. To rename the app, change `APP_NAME` and `BUNDLE_ID` at the top of `build.sh`.
+
+### Keeping permissions when you rebuild
+
+`build.sh` signs the app ad-hoc by default and warns you. That is fine if you install once. But with ad-hoc signing, macOS forgets SayHey's permissions every time you rebuild. To keep them, sign with your own identity by setting `SIGN_IDENTITY`:
+
+```sh
+security find-identity -v -p codesigning
+SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh --install
+```
+
+A free Apple Development certificate is enough. Xcode can create one under Settings → Accounts → Manage Certificates. `build.sh` never picks an identity from your keychain on its own.
 
 Issues and pull requests are welcome. Please keep it small, local and network-free.
 
