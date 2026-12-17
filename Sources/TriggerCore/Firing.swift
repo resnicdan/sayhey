@@ -87,3 +87,19 @@ public enum OnDeviceSpeech {
         return nil
     }
 }
+
+/// Decides when a mic stream that has gone silent should be rebuilt.
+public enum MicWatchdog {
+    /// Seconds between checks; a healthy mic delivers audio many times within one.
+    public static let interval: TimeInterval = 5
+
+    /// Seconds without audio before a rebuild. Doubles after each rebuild that didn't bring
+    /// audio back, up to a minute.
+    public static func stallLimit(consecutiveStalls: Int) -> TimeInterval {
+        min(interval * pow(2, Double(max(consecutiveStalls, 0))), 60)
+    }
+
+    public static func shouldRebuild(secondsSinceAudio: TimeInterval, consecutiveStalls: Int) -> Bool {
+        secondsSinceAudio >= stallLimit(consecutiveStalls: consecutiveStalls)
+    }
+}

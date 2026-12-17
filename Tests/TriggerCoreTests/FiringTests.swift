@@ -232,3 +232,29 @@ final class LastHeardTests: XCTestCase {
         XCTAssertEqual(state.receive("hey", at: t0.addingTimeInterval(0.2)), .published, "throttle resets")
     }
 }
+
+final class MicWatchdogTests: XCTestCase {
+    func testHealthyMicIsLeftAlone() {
+        XCTAssertFalse(MicWatchdog.shouldRebuild(secondsSinceAudio: 0.1, consecutiveStalls: 0))
+        XCTAssertFalse(MicWatchdog.shouldRebuild(secondsSinceAudio: 4.9, consecutiveStalls: 0))
+    }
+
+    func testSilentMicIsRebuiltAfterOneInterval() {
+        XCTAssertTrue(MicWatchdog.shouldRebuild(secondsSinceAudio: 5, consecutiveStalls: 0))
+        XCTAssertTrue(MicWatchdog.shouldRebuild(secondsSinceAudio: 3600, consecutiveStalls: 0))
+    }
+
+    func testRebuildsBackOffWhileAudioStaysAway() {
+        XCTAssertEqual(MicWatchdog.stallLimit(consecutiveStalls: 0), 5)
+        XCTAssertEqual(MicWatchdog.stallLimit(consecutiveStalls: 1), 10)
+        XCTAssertEqual(MicWatchdog.stallLimit(consecutiveStalls: 2), 20)
+        XCTAssertFalse(MicWatchdog.shouldRebuild(secondsSinceAudio: 9, consecutiveStalls: 1))
+        XCTAssertTrue(MicWatchdog.shouldRebuild(secondsSinceAudio: 10, consecutiveStalls: 1))
+    }
+
+    func testBackOffStopsAtOneMinute() {
+        XCTAssertEqual(MicWatchdog.stallLimit(consecutiveStalls: 4), 60)
+        XCTAssertEqual(MicWatchdog.stallLimit(consecutiveStalls: 500), 60)
+        XCTAssertEqual(MicWatchdog.stallLimit(consecutiveStalls: -3), 5)
+    }
+}

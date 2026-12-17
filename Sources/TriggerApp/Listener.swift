@@ -51,6 +51,10 @@ final class Listener: NSObject, SFSpeechRecognizerDelegate {
     private var task: SFSpeechRecognitionTask?
     private var generation = 0
     private var recycleTimer: Timer?
+    private var watchdogTimer: Timer?
+    /// Uptime of the last audio buffer; guarded by `requestLock`.
+    private var lastAudio: TimeInterval = 0
+    private var stalls = 0
     private var restartWork: DispatchWorkItem?
     private var configObserver: NSObjectProtocol?
     private var deviceWatcher: DeviceWatcher?
@@ -130,6 +134,7 @@ final class Listener: NSObject, SFSpeechRecognizerDelegate {
 
     func stop() {
         wanted = false
+        stalls = 0
         restartWork?.cancel()
         teardown()
         state = .off
@@ -229,6 +234,10 @@ final class Listener: NSObject, SFSpeechRecognizerDelegate {
         self.engine = engine
         deviceID = device.id
         consecutiveErrors = 0
+        markAudio()
+        watchdogTimer = Timer.scheduledTimer(withTimeInterval: MicWatchdog.interval, repeats: true) { [weak self] _ in
+            self?.checkAudio()
+        }
         guard startTask() else { return }
         log.info("listening on \(device.name, privacy: .private) (\(Int(Date().timeIntervalSince(began) * 1000)) ms)")
         state = .listening(device: device.name)
@@ -238,6 +247,8 @@ final class Listener: NSObject, SFSpeechRecognizerDelegate {
         generation += 1
         recycleTimer?.invalidate()
         recycleTimer = nil
+        watchdogTimer?.invalidate()
+        watchdogTimer = nil
         endRequest()
         if let engine {
             engine.inputNode.removeTap(onBus: 0)
@@ -268,6 +279,30 @@ final class Listener: NSObject, SFSpeechRecognizerDelegate {
         }
     }
 
+    private func markAudio() {
+        requestLock.lock()
+        lastAudio = ProcessInfo.processInfo.systemUptime
+        requestLock.unlock()
+    }
+
+    /// Rebuilds the audio path when the mic has stopped delivering audio, which a device
+    /// change can cause without any error or notification.
+    private func checkAudio() {
+        guard wanted, permitted, engine != nil else { return }
+        requestLock.lock()
+        let last = lastAudio
+        requestLock.unlock()
+        let silence = ProcessInfo.processInfo.systemUptime - last
+        if silence < MicWatchdog.interval {
+            stalls = 0
+            return
+        }
+        guard MicWatchdog.shouldRebuild(secondsSinceAudio: silence, consecutiveStalls: stalls) else { return }
+        stalls += 1
+        log.error("no audio from the mic for \(Int(silence)) s: rebuilding")
+        startAudio()
+    }
+
     private func restartSoon() {
         restartWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -282,6 +317,7 @@ final class Listener: NSObject, SFSpeechRecognizerDelegate {
 
     private func append(_ buffer: AVAudioPCMBuffer) {
         requestLock.lock()
+        lastAudio = ProcessInfo.processInfo.systemUptime
         let current = request
         requestLock.unlock()
         current?.append(buffer)
