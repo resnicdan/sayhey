@@ -218,9 +218,16 @@ final class Listener: NSObject, SFSpeechRecognizerDelegate {
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             self?.append(buffer)
         }
+        // The engine posts this from its own queue and waits for observers, and releasing an
+        // engine waits on that queue. Never make the post wait for the main thread.
         configObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self] _ in self?.configurationChanged() }
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self, weak engine] _ in
+            DispatchQueue.main.async {
+                guard let self, let engine, self.engine === engine else { return }
+                self.configurationChanged()
+            }
+        }
 
         do {
             engine.prepare()
