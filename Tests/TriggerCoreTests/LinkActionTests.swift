@@ -229,4 +229,37 @@ final class LinkStorageTests: XCTestCase {
         XCTAssertEqual(triggers.map(\.isEnabled), [true, false])
         XCTAssertEqual(store.backups().count, 0)
     }
+
+    /// Every link in EXAMPLES.md, with its placeholders filled in.
+    func testDocumentedExamplesAreUsable() {
+        let examples = [
+            "https://meet.new",
+            "zoommtg://zoom.us/join?confno=1234567890",
+            "facetime://sam@example.com",
+            "facetime-audio://+15551234567",
+            "slack://channel?team=T123&id=C456",
+            "slack://user?team=T123&id=U789",
+            "sms:+15551234567",
+            "mailto:sam@example.com?subject=Quick%20question",
+            "https://docs.new",
+            "https://sheets.new",
+            "https://slides.new",
+            "https://cal.new",
+            "https://linear.new",
+            "https://claude.ai/new",
+            "codex://threads/new",
+            "codex://dots",
+            "notion://www.notion.so/Roadmap-0123456789abcdef",
+            "figma://file/AbCdEf123456",
+            "cursor://file/Users/me/project",
+            "spotify:playlist:37i9dQZF1DX8NTLI2TtZa6",
+            "maps://?daddr=1+Main+Street+Springfield",
+            "x-apple.systempreferences:com.apple.Sound-Settings.extension",
+            "x-apple.systempreferences:com.apple.BluetoothSettings",
+            "shortcuts://run-shortcut?name=Good%20Morning",
+        ]
+        for text in examples {
+            XCTAssertNotNil(LinkTarget.url(text), text)
+        }
+    }
 }

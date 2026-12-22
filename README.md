@@ -94,6 +94,8 @@ For the Slack link you need two codes. The channel code starts with C: in Slack,
 
 Two limits: a link can only do what the target app has built a link for, and links to files are not supported.
 
+For ready-made links to copy, see [EXAMPLES.md](EXAMPLES.md).
+
 ## Optional: pressing shortcuts
 
 A trigger that presses a keyboard shortcut needs a third permission. SayHey only shows it, and only asks for it, once you have a trigger that presses a shortcut. Triggers that open an app or a link never need it.
