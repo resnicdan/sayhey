@@ -119,6 +119,10 @@ final class AppModel: ObservableObject {
     private func fire(_ id: UUID) {
         guard let target = Firing.target(for: id, in: triggers) else {
             log.info("match ignored: trigger no longer active or its action is incomplete")
+            if let trigger = triggers.first(where: { $0.id == id }), trigger.isEnabled,
+               case .openLink = trigger.action, trigger.action.ready == nil {
+                didFail(trigger, TriggerIssue.invalidLink.message)
+            }
             return
         }
         let trigger = target.trigger
@@ -141,6 +145,12 @@ final class AppModel: ObservableObject {
             }
             KeyPresser.press(hotkey)
             didFire(trigger)
+        case .openLink(let url):
+            if let message = LinkOpener.open(url) {
+                didFail(trigger, message)
+            } else {
+                didFire(trigger)
+            }
         }
     }
 
@@ -228,6 +238,8 @@ final class AppModel: ObservableObject {
             Permissions.keysRequested = true
             KeyPresser.requestKeyAccess()
         case .openSettings:
+            // Asking again keeps the app listed as a recent request in System Settings.
+            KeyPresser.requestKeyAccess()
             Permissions.openSettings("Privacy_Accessibility")
         }
         keysRequestedThisRun = true

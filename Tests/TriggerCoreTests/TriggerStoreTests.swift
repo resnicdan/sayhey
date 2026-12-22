@@ -260,6 +260,8 @@ final class TriggerActionCodingTests: XCTestCase {
             .openApp(nil),
             .pressShortcut(Hotkey(keyCode: 96, modifierFlags: 0)),
             .pressShortcut(nil),
+            .openLink("slack://channel?team=T123&id=C456"),
+            .openLink(nil),
         ]
         for action in cases {
             XCTAssertEqual(try roundTrip(action), action, "\(action)")
@@ -283,6 +285,7 @@ final class TriggerActionCodingTests: XCTestCase {
     func testKinds() {
         XCTAssertEqual(TriggerAction.openApp(nil).kind, .openApp)
         XCTAssertEqual(TriggerAction.pressShortcut(nil).kind, .pressShortcut)
+        XCTAssertEqual(TriggerAction.openLink(nil).kind, .openLink)
     }
 
     func testReadyOnlyWhenComplete() {
@@ -450,7 +453,7 @@ final class TriggerValidationTests: XCTestCase {
     func testAllIssuesHaveMessages() {
         let all: [TriggerIssue] = [.emptyPhrase, .greetingOnly("Hey"), .tooShort("Yo"), .duplicatePhrase("Hey Notes"),
                                    .overlapsPhrase("Hey Sky"), .missingApp, .missingShortcut, .invalidShortcut,
-                                   .shortPhrase("Zed")]
+                                   .missingLink, .invalidLink, .shortPhrase("Zed")]
         for issue in all {
             XCTAssertFalse(issue.message.isEmpty)
         }

@@ -34,6 +34,21 @@ enum AppOpener {
     }
 }
 
+enum LinkOpener {
+    static func failureMessage(_ label: String) -> String {
+        "Couldn\u{2019}t open \(label)."
+    }
+
+    /// Hands the link to macOS. Returns nil on success or a message saying what went wrong.
+    static func open(_ url: URL) -> String? {
+        guard NSWorkspace.shared.open(url) else {
+            log.error("open link failed: \(url.absoluteString, privacy: .private)")
+            return failureMessage(LinkTarget.label(url))
+        }
+        return nil
+    }
+}
+
 /// Regular apps that are running now, for the app picker. Updates as apps launch and quit.
 final class RunningApps: ObservableObject {
     @Published private(set) var apps: [AppTarget] = []

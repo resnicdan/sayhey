@@ -20,7 +20,7 @@ struct WelcomeView: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Welcome to \(name)").font(.title2.bold())
-                    Text("Say \u{201C}Hey Skydive\u{201D}, or any phrase you choose, and \(name) opens the app or presses the shortcut for you.")
+                    Text("Say \u{201C}Hey Skydive\u{201D}, or any phrase you choose, and \(name) opens an app or a link, or presses a shortcut for you.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -55,7 +55,7 @@ struct WelcomeView: View {
                     Text("Only for shortcut triggers").font(.headline)
                     PermissionRow(
                         title: "Press Keys",
-                        detail: "Needed only because a trigger presses a shortcut. macOS has a single switch for letting an app press keys in other apps, so its warning for it is broad. In System Settings, turn on \(name) under \(Permissions.keyPaneName). Triggers that open an app don\u{2019}t need it.",
+                        detail: "Needed only because a trigger presses a shortcut. \(Permissions.keyInstruction) Triggers that open an app or a link don\u{2019}t need it.",
                         state: model.permissions.keys,
                         action: model.requestKeys)
                     if model.permissions.keys != .granted && Permissions.keysRequested {

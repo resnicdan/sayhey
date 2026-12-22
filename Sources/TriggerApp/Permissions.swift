@@ -54,12 +54,22 @@ struct Permissions: Equatable {
         SFSpeechRecognizer.requestAuthorization { _ in DispatchQueue.main.async(execute: done) }
     }
 
+    private static var isMacOS27OrLater: Bool {
+        ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0))
+    }
+
     /// Where the key-press permission lives in System Settings.
     static var keyPaneName: String {
-        if ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)) {
-            return "System & App Protection Override"
+        isMacOS27OrLater ? "System & App Protection Override" : "Privacy & Security \u{2192} Accessibility"
+    }
+
+    /// How to grant the key-press permission on this macOS version.
+    static var keyInstruction: String {
+        let name = AppInfo.name
+        if isMacOS27OrLater {
+            return "Click the button. If System Settings opens, click the + below the list and choose \(name) under Recently Requested. macOS then shows a broad warning: it has a single switch for letting an app press keys in other apps, so the warning covers far more than \(name) does."
         }
-        return "Privacy & Security \u{2192} Accessibility"
+        return "macOS has a single switch for letting an app press keys in other apps, so its warning for it is broad. In System Settings, turn on \(name) under \(keyPaneName)."
     }
 
     static func openSettings(_ anchor: String) {

@@ -9,7 +9,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Say a phrase and \(AppInfo.name) opens an app or presses a shortcut.")
+                    Text("Say a phrase and \(AppInfo.name) opens an app or a link, or presses a shortcut.")
                         .foregroundStyle(.secondary)
                     let issues = model.issues
                     ForEach(model.triggers) { trigger in
@@ -44,7 +44,7 @@ struct SettingsView: View {
     }
 }
 
-/// One trigger. Phrase and alternates edit a draft that is saved on Return, when the field
+/// One trigger. Phrase, alternates and link edit a draft that is saved on Return, when the field
 /// loses focus, or together with any other change to the row; everything else is saved immediately.
 private struct TriggerRow: View {
     let model: AppModel
@@ -54,14 +54,16 @@ private struct TriggerRow: View {
     let failure: String?
     let savedIssues: [TriggerIssue]
 
-    private enum Field { case phrase, alternates }
+    private enum Field { case phrase, alternates, link }
 
     @State private var phraseDraft: String
     @State private var alternatesDraft: String
+    @State private var linkDraft: String
     @FocusState private var focus: Field?
-    /// The other kind's last value, restored when switching back.
+    /// Each other kind's last value, restored when switching back.
     @State private var stashedApp: AppTarget?
     @State private var stashedShortcut: Hotkey?
+    @State private var stashedLink: String?
 
     init(
         model: AppModel, runningApps: RunningApps, trigger: Trigger, keysAllowed: Bool,
@@ -75,24 +77,35 @@ private struct TriggerRow: View {
         self.savedIssues = savedIssues
         _phraseDraft = State(initialValue: trigger.phrase)
         _alternatesDraft = State(initialValue: trigger.alternates.joined(separator: ", "))
+        _linkDraft = State(initialValue: Self.linkText(trigger.action) ?? "")
+    }
+
+    /// The link's text for a link action, "" when none is entered yet, else nil.
+    private static func linkText(_ action: TriggerAction) -> String? {
+        if case .openLink(let link) = action { return link ?? "" }
+        return nil
     }
 
     private var draft: Trigger {
         var draft = trigger
         draft.phrase = phraseDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.alternates = TriggerValidation.parseAlternates(alternatesDraft)
+        if case .openLink = trigger.action {
+            let link = linkDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            draft.action = .openLink(link.isEmpty ? nil : link)
+        }
         return draft
     }
 
     private var isDirty: Bool {
-        draft.phrase != trigger.phrase || draft.alternates != trigger.alternates
+        draft.phrase != trigger.phrase || draft.alternates != trigger.alternates || draft.action != trigger.action
     }
 
     private var issues: [TriggerIssue] {
         isDirty ? model.issues(previewing: draft) : savedIssues
     }
 
-    /// Saves the pending phrase and alternates, then applies `change` in the same save. Clicking
+    /// Saves the pending phrase, alternates and link, then applies `change` in the same save. Clicking
     /// another control doesn't move focus, so every control saves the drafts this way.
     private func commit(then change: ((inout Trigger) -> Void)? = nil) {
         let draft = draft
@@ -100,10 +113,12 @@ private struct TriggerRow: View {
             model.modify(trigger.id) {
                 $0.phrase = draft.phrase
                 $0.alternates = draft.alternates
+                $0.action = draft.action
                 change?(&$0)
             }
         }
         alternatesDraft = draft.alternates.joined(separator: ", ")
+        if let link = Self.linkText(draft.action) { linkDraft = link }
     }
 
     var body: some View {
@@ -134,6 +149,7 @@ private struct TriggerRow: View {
                     Picker("Action", selection: kindBinding) {
                         Text("Open app").tag(TriggerAction.Kind.openApp)
                         Text("Press shortcut").tag(TriggerAction.Kind.pressShortcut)
+                        Text("Open link").tag(TriggerAction.Kind.openLink)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -147,6 +163,9 @@ private struct TriggerRow: View {
                     case .pressShortcut(let hotkey):
                         Text("Presses")
                         shortcutChooser(hotkey)
+                    case .openLink:
+                        Text("Opens")
+                        linkField
                     }
                 }
                 GridRow {
@@ -187,6 +206,9 @@ private struct TriggerRow: View {
         .onChange(of: trigger.alternates) { _, alternates in
             if focus != .alternates { alternatesDraft = alternates.joined(separator: ", ") }
         }
+        .onChange(of: trigger.action) { _, action in
+            if focus != .link, let link = Self.linkText(action) { linkDraft = link }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             if focus != nil { commit() }
         }
@@ -198,14 +220,18 @@ private struct TriggerRow: View {
             get: { trigger.action.kind },
             set: { kind in
                 guard kind != trigger.action.kind else { return commit() }
+                switch draft.action {
+                case .openApp(let app): stashedApp = app
+                case .pressShortcut(let hotkey): stashedShortcut = hotkey
+                case .openLink(let link): stashedLink = link
+                }
                 let next: TriggerAction
-                switch trigger.action {
-                case .openApp(let app):
-                    stashedApp = app
-                    next = .pressShortcut(stashedShortcut)
-                case .pressShortcut(let hotkey):
-                    stashedShortcut = hotkey
-                    next = .openApp(stashedApp)
+                switch kind {
+                case .openApp: next = .openApp(stashedApp)
+                case .pressShortcut: next = .pressShortcut(stashedShortcut)
+                case .openLink:
+                    next = .openLink(stashedLink)
+                    linkDraft = stashedLink ?? ""
                 }
                 commit { $0.action = next }
             })
@@ -270,6 +296,21 @@ private struct TriggerRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
+            if let failure {
+                failureLabel(failure)
+            }
+        }
+    }
+
+    private var linkField: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextField("Paste a link, e.g. https://meet.new", text: $linkDraft)
+                .textFieldStyle(.roundedBorder)
+                .focused($focus, equals: .link)
+                .onSubmit { commit() }
+            Text("Opens in whichever app handles it. No extra permission needed.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             if let failure {
                 failureLabel(failure)
             }

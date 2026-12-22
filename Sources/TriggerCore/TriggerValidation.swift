@@ -15,6 +15,10 @@ public enum TriggerIssue: Hashable, Sendable {
     case missingApp
     case missingShortcut
     case invalidShortcut
+    /// Open link is chosen but no link is entered.
+    case missingLink
+    /// The link has no scheme, nothing after its scheme, or a blocked scheme.
+    case invalidLink
     /// Warning only: a one-word or short phrase.
     case shortPhrase(String)
 
@@ -41,6 +45,10 @@ public enum TriggerIssue: Hashable, Sendable {
             return "Choose a shortcut to press."
         case .invalidShortcut:
             return "This shortcut needs a modifier key (⌃ ⌥ ⇧ ⌘) or a function key."
+        case .missingLink:
+            return "Paste a link to open."
+        case .invalidLink:
+            return "That doesn\u{2019}t look like a link SayHey can open."
         case .shortPhrase(let text):
             return "\(quoted(text)) is short and can fire by accident. Two or more words, like \(quoted("Hey Skydive")), work best."
         }
@@ -94,6 +102,12 @@ public enum TriggerValidation {
                     if !hotkey.isValidShortcut { add(.invalidShortcut) }
                 } else {
                     add(.missingShortcut)
+                }
+            case .openLink(let link):
+                if (link ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    add(.missingLink)
+                } else if LinkTarget.url(link) == nil {
+                    add(.invalidLink)
                 }
             }
 

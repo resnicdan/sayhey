@@ -26,22 +26,55 @@ public struct AppTarget: Equatable, Hashable, Codable, Sendable {
     }
 }
 
-/// What a trigger does when its phrase is heard. Either case may still be incomplete while
+/// A link to hand to macOS, which opens it in whichever app handles it.
+public enum LinkTarget {
+    /// Schemes never opened.
+    public static let blockedSchemes: Set<String> = ["file", "javascript", "data"]
+
+    /// The link to open, or nil unless the trimmed text has a scheme, something after it, and
+    /// the scheme is not blocked.
+    public static func url(_ text: String?) -> URL? {
+        guard let text else { return nil }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let colon = trimmed.firstIndex(of: ":"),
+              let url = URL(string: trimmed),
+              let scheme = url.scheme, !scheme.isEmpty,
+              scheme.count == trimmed.distance(from: trimmed.startIndex, to: colon),
+              !blockedSchemes.contains(scheme.lowercased())
+        else { return nil }
+        let rest = trimmed[trimmed.index(after: colon)...].drop(while: { $0 == "/" })
+        return rest.isEmpty ? nil : url
+    }
+
+    /// A short name for the link: the host for web links, otherwise the scheme.
+    public static func label(_ url: URL) -> String {
+        let scheme = url.scheme?.lowercased() ?? ""
+        if scheme == "http" || scheme == "https", let host = url.host, !host.isEmpty {
+            return host
+        }
+        return scheme.isEmpty ? url.absoluteString : scheme
+    }
+}
+
+/// What a trigger does when its phrase is heard. Any case may still be incomplete while
 /// the user is choosing; validation reports that.
 public enum TriggerAction: Equatable, Hashable, Codable, Sendable {
     /// Opens the app, the same as clicking its Dock icon.
     case openApp(AppTarget?)
     /// Presses a keyboard shortcut. Needs macOS's permission to press keys.
     case pressShortcut(Hotkey?)
+    /// Opens a link, as typed by the user. Needs no extra permission.
+    case openLink(String?)
 
     public enum Kind: String, CaseIterable, Sendable {
-        case openApp, pressShortcut
+        case openApp, pressShortcut, openLink
     }
 
     public var kind: Kind {
         switch self {
         case .openApp: return .openApp
         case .pressShortcut: return .pressShortcut
+        case .openLink: return .openLink
         }
     }
 
@@ -54,10 +87,13 @@ public enum TriggerAction: Equatable, Hashable, Codable, Sendable {
         case .pressShortcut(let hotkey):
             guard let hotkey, hotkey.isValidShortcut else { return nil }
             return .pressShortcut(hotkey)
+        case .openLink(let link):
+            guard let url = LinkTarget.url(link) else { return nil }
+            return .openLink(url)
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case type, app, shortcut }
+    private enum CodingKeys: String, CodingKey { case type, app, shortcut, link }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -66,6 +102,8 @@ public enum TriggerAction: Equatable, Hashable, Codable, Sendable {
             self = .openApp(try? c.decodeIfPresent(AppTarget.self, forKey: .app))
         case Kind.pressShortcut.rawValue:
             self = .pressShortcut(try? c.decodeIfPresent(Hotkey.self, forKey: .shortcut))
+        case Kind.openLink.rawValue:
+            self = .openLink(try? c.decodeIfPresent(String.self, forKey: .link))
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unknown action \(other)")
         }
@@ -77,6 +115,7 @@ public enum TriggerAction: Equatable, Hashable, Codable, Sendable {
         switch self {
         case .openApp(let app): try c.encodeIfPresent(app, forKey: .app)
         case .pressShortcut(let hotkey): try c.encodeIfPresent(hotkey, forKey: .shortcut)
+        case .openLink(let link): try c.encodeIfPresent(link, forKey: .link)
         }
     }
 }
@@ -85,6 +124,7 @@ public enum TriggerAction: Equatable, Hashable, Codable, Sendable {
 public enum ReadyAction: Equatable, Sendable {
     case openApp(AppTarget)
     case pressShortcut(Hotkey)
+    case openLink(URL)
 }
 
 /// A spoken phrase and what it does.
